@@ -1,0 +1,16 @@
+[theme]
+base = "dark"
+primaryColor = "#0A84FF"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#1C1C1E"
+textColor = "#F5F5F7"
+
+[server]
+headless = true
+maxUploadSize = 20 # MB; the Cloud Run instance has 512 MB of memory
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer" # hides the developer "Deploy" button
