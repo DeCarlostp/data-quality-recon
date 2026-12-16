@@ -122,6 +122,7 @@ else:
             "debit",
             "credit",
             "description",
+            "reference",
         ],
         column_config={
             "row": st.column_config.NumberColumn(
@@ -138,6 +139,7 @@ else:
             "debit": "Debit (AUD)",
             "credit": "Credit (AUD)",
             "description": "Description",
+            "reference": "Reference",
         },
     )
 
@@ -150,12 +152,13 @@ if cash_account is None:
 
 recon = reconcile(ledger, bank, cash_account)
 recon_counts = recon.counts()
+by_reference, by_date = recon.matched_by().values()
 unmatched = sum(count for status, count in recon_counts.items() if status != MATCHED)
 
 st.subheader(f"{recon_counts[MATCHED]} matched, {unmatched} to look into")
 st.caption(
-    f"A ledger entry and a bank line match when the amount is the same and the dates are "
-    f"within {WINDOW_DAYS} days."
+    f"Lines are matched by reference first ({by_reference} matched), then by the same amount "
+    f"within {WINDOW_DAYS} business days ({by_date} matched). Descriptions can differ."
 )
 show_counts(recon_counts, STATUSES)
 
@@ -177,11 +180,13 @@ if unmatched:
             "ledger_row",
             "txn_id",
             "ledger_date",
+            "ledger_reference",
             "ledger_description",
             "ledger_amount",
             "bank_row",
             "bank_txn_id",
             "bank_date",
+            "bank_reference",
             "bank_description",
             "bank_amount",
         ],
@@ -191,11 +196,13 @@ if unmatched:
             "ledger_row": "Ledger file row",
             "txn_id": "Transaction ID",
             "ledger_date": "Ledger date",
+            "ledger_reference": "Ledger reference",
             "ledger_description": "Ledger description",
             "ledger_amount": "Ledger (AUD)",
             "bank_row": "Bank file row",
             "bank_txn_id": "Bank ID",
             "bank_date": "Bank date",
+            "bank_reference": "Bank reference",
             "bank_description": "Bank description",
             "bank_amount": "Bank (AUD)",
         },

@@ -10,6 +10,7 @@ Usage: uv run python data/generate_sample.py
 
 import csv
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -24,7 +25,7 @@ from dq_recon.loaders import (
     LEDGER_COLUMNS,
     LEDGER_FILE,
 )
-from dq_recon.recon import MISMATCH, NOT_IN_BANK, NOT_IN_LEDGER, WINDOW_DAYS
+from dq_recon.recon import MATCHED, MISMATCH, NOT_IN_BANK, NOT_IN_LEDGER, WINDOW_DAYS
 from dq_recon.rules import RULES
 
 SEED = 2025
@@ -64,6 +65,9 @@ LIMITED_COST_CENTRES = {  # every other account can use all of them
     "5110": ["CC100", "CC400"],
     "5130": ["CC200", "CC300"],
 }
+REFERENCE_PREFIXES = {"Payment": "EFT", "Fortnightly": "PAY", "User": "INV", "State": "GRT"}
+NO_BANK_REFERENCE = 40  # bank lines that arrive without one, as often happens
+REWORDED = 4  # bank lines given different wording, both with and without a reference
 BANK_ONLY = [  # on the bank statement but never entered in the ledger
     (date(2025, 7, 31), "MONTHLY ACCOUNT FEE", -2500),
     (date(2025, 9, 30), "INTEREST RECEIVED", 81235),
@@ -104,10 +108,22 @@ class SampleData:
     bank: list[dict]
     seeded: list[SeededError]
     seeded_recon: list[SeededReconItem]
+    reworded: Sequence[SeededReconItem] = ()  # not errors: these must still match
 
 
 def money(cents: int) -> str:
     return f"{cents / 100:.2f}"
+
+
+def bank_wording(description: str) -> str:
+    """The same payment as a bank might describe it."""
+    if description.startswith("PAYMENT TO "):
+        return f"DIRECT DEBIT {description.removeprefix('PAYMENT TO ')[:12].strip()} PL AU"
+    return {
+        "FORTNIGHTLY PAYROLL": "BULK PAYMENT SALARIES NETBANK",
+        "USER FEES RECEIVED": "DEPOSIT COUNTER COLLECTIONS",
+        "STATE GRANT INSTALMENT": "DIRECT CREDIT QLD GOV GRANTS",
+    }[description]
 
 
 def swap_digits(amount: str) -> str:
@@ -156,6 +172,7 @@ def build_clean(rng: random.Random) -> tuple[list[dict], list[dict]]:
     days = sorted(next_weekday(START + timedelta(rng.randrange(DAYS))) for _ in range(JOURNALS))
     for number, day in enumerate(days, start=1):
         description, lines = journal_lines(rng)
+        reference = f"{REFERENCE_PREFIXES[description.split()[0]]}{20000 + number}"
         cost_centre = rng.choice(COST_CENTRES)
         for account, _ in lines:
             allowed = allowed_cost_centres(account)
@@ -172,27 +189,30 @@ def build_clean(rng: random.Random) -> tuple[list[dict], list[dict]]:
                     "debit": money(cents) if cents > 0 else "",
                     "credit": money(-cents) if cents < 0 else "",
                     "description": description,
+                    "reference": reference,
                 }
             )
             if account == CASH:  # banks post a little later, and never on a weekend
                 posted = next_weekday(day + timedelta(rng.randint(0, 2)))
-                if (posted - day).days > WINDOW_DAYS:  # Thursday to Monday: use Friday
-                    posted = day + timedelta(1)
-                cash_movements.append((posted, description, cents))
+                cash_movements.append((posted, description, cents, reference))
 
     cash_movements.sort(key=lambda movement: movement[0])
-    bank = [bank_line(day, text.upper(), cents) for day, text, cents in cash_movements]
+    bank = [
+        bank_line(day, text.upper(), cents, reference)
+        for day, text, cents, reference in cash_movements
+    ]
     number_bank_lines(bank)
     return ledger, bank
 
 
-def bank_line(day: date, description: str, cents: int) -> dict:
+def bank_line(day: date, description: str, cents: int, reference: str = "") -> dict:
     return {
         "bank_txn_id": "",
         "date": day.strftime("%d/%m/%Y"),
         "description": description,
         "amount": money(cents),
         "balance": "",
+        "reference": reference,
     }
 
 
@@ -308,8 +328,11 @@ def add_errors(rng: random.Random, clean: list[dict]) -> tuple[list[dict], list[
 
 def add_bank_errors(
     rng: random.Random, clean: list[dict], ledger: list[dict]
-) -> tuple[list[dict], list[SeededReconItem]]:
-    """Make the bank disagree with the ledger. The statement itself still adds up."""
+) -> tuple[list[dict], list[SeededReconItem], list[SeededReconItem]]:
+    """Make the bank disagree with the ledger. The statement itself still adds up.
+
+    Returns the bank lines, the errors, and the reworded lines that should still match.
+    """
     bank = [dict(line) for line in clean]
     cash = {
         f"{Decimal(line['debit'] or 0) - Decimal(line['credit'] or 0):.2f}": line
@@ -346,6 +369,19 @@ def add_bank_errors(
         what = f"Bank line added: {description}, {money(cents)}"
         notes.append((NOT_IN_LEDGER, None, line, what))
 
+    # Not errors: some lines lose their reference, and some are worded differently.
+    others = [line for line in bank if line["reference"] and line not in picked]
+    others = [line for line in others if amounts.count(line["amount"]) == 1]
+    rng.shuffle(others)
+    no_reference, with_reference = others[:NO_BANK_REFERENCE], others[NO_BANK_REFERENCE:]
+    for line in no_reference:
+        line["reference"] = ""
+    for line in with_reference[:REWORDED] + no_reference[:REWORDED]:
+        before, line["description"] = line["description"], bank_wording(line["description"])
+        how = "has the reference" if line["reference"] else "no reference, same amount"
+        what = f"{before} reworded to {line['description']} ({how})"
+        notes.append((MATCHED, cash[line["amount"]], line, what))
+
     bank.sort(key=lambda line: parse_date(line["date"]))
     number_bank_lines(bank)
     seeded = [
@@ -359,8 +395,10 @@ def add_bank_errors(
         )
         for status, entry, line, what in notes
     ]
-    key = {NOT_IN_BANK: 0, NOT_IN_LEDGER: 1, MISMATCH: 2}
-    return bank, sorted(seeded, key=lambda i: (key[i.status], i.ledger_row or i.bank_row))
+    key = {NOT_IN_BANK: 0, NOT_IN_LEDGER: 1, MISMATCH: 2, MATCHED: 3}
+    seeded.sort(key=lambda i: (key[i.status], i.ledger_row or i.bank_row))
+    errors = [item for item in seeded if item.status != MATCHED]
+    return bank, errors, [item for item in seeded if item.status == MATCHED]
 
 
 def _position(ledger: list[dict], target: dict) -> int:
@@ -372,11 +410,15 @@ def generate(seed: int = SEED) -> SampleData:
     rng = random.Random(seed)
     clean, clean_bank = build_clean(rng)
     ledger, seeded = add_errors(rng, clean)
-    bank, seeded_recon = add_bank_errors(rng, clean_bank, ledger)
-    return SampleData(ledger, bank, seeded, seeded_recon)
+    bank, seeded_recon, reworded = add_bank_errors(rng, clean_bank, ledger)
+    return SampleData(ledger, bank, seeded, seeded_recon, reworded)
 
 
-def seeded_errors_markdown(seeded: list[SeededError], seeded_recon: list[SeededReconItem]) -> str:
+def seeded_errors_markdown(
+    seeded: list[SeededError],
+    seeded_recon: list[SeededReconItem],
+    reworded: Sequence[SeededReconItem],
+) -> str:
     lines = [
         "# Seeded errors",
         "",
@@ -396,8 +438,8 @@ def seeded_errors_markdown(seeded: list[SeededError], seeded_recon: list[SeededR
         "",
         f"`{BANK_FILE}` differs from the ledger's cash entries in exactly these",
         f"{len(seeded_recon)} ways. Every other cash entry has one bank line for the same amount,",
-        f"posted up to {WINDOW_DAYS} days later, as happens with a real bank. The running balance",
-        "is correct throughout, so the totals reconcile once these are allowed for.",
+        "posted up to 2 days later, or on the Monday if that falls on a weekend. The running",
+        "balance is correct throughout, so the totals reconcile once these are allowed for.",
         "",
         "| Result | Ledger row | Transaction ID | Bank row | Bank ID | What was done |",
         "|---|---|---|---|---|---|",
@@ -405,6 +447,19 @@ def seeded_errors_markdown(seeded: list[SeededError], seeded_recon: list[SeededR
             f"| {i.status} | {i.ledger_row or '-'} | {i.txn_id or '-'} | {i.bank_row or '-'} "
             f"| {i.bank_txn_id or '-'} | {i.what} |"
             for i in seeded_recon
+        ),
+        "",
+        "## Different wording, still a match",
+        "",
+        f"These {len(reworded)} bank lines are not errors. The bank words the payment differently,",
+        "but it should still match, by reference or by amount and date.",
+        f"{NO_BANK_REFERENCE} bank lines for ledger payments have no reference, as often happens.",
+        "",
+        "| Ledger row | Transaction ID | Bank row | Bank ID | What was done |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {i.ledger_row} | {i.txn_id} | {i.bank_row} | {i.bank_txn_id} | {i.what} |"
+            for i in reworded
         ),
         "",
     ]
@@ -429,7 +484,8 @@ def write(sample: SampleData, folder: Path = OUTPUT) -> None:
             writer.writeheader()
             writer.writerows(rows)
     (folder / "SEEDED_ERRORS.md").write_text(
-        seeded_errors_markdown(sample.seeded, sample.seeded_recon), encoding="utf-8"
+        seeded_errors_markdown(sample.seeded, sample.seeded_recon, sample.reworded),
+        encoding="utf-8",
     )
 
 

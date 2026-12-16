@@ -13,16 +13,19 @@ import pandas as pd
 
 from dq_recon.formatting import format_date, format_money, parse_date, parse_money
 
-WINDOW_DAYS = 3
+WINDOW_DAYS = 3  # business days, Monday to Friday
 SQL = Path(__file__).parent / "sql" / "reconcile.sql"
 
 MATCHED = "Matched"
 MISMATCH = "Amount mismatch"
 NOT_IN_BANK = "Missing from bank"
 NOT_IN_LEDGER = "Missing from ledger"
+BY_REFERENCE = "Reference"
+BY_AMOUNT_AND_DATE = "Amount and date"
 STATUSES = {
-    MATCHED: f"Same amount in the ledger and the bank, dated within {WINDOW_DAYS} days.",
-    MISMATCH: f"Same description within {WINDOW_DAYS} days, but the amounts differ.",
+    MATCHED: "Same reference and amount, or the same amount with dates within "
+    f"{WINDOW_DAYS} business days.",
+    MISMATCH: "Same reference in the ledger and the bank, but the amounts differ.",
     NOT_IN_BANK: "In the ledger, but not found on the bank statement.",
     NOT_IN_LEDGER: "On the bank statement, but not found in the ledger.",
 }
@@ -86,6 +89,13 @@ class Reconciliation:
     def counts(self) -> dict[str, int]:
         return {status: int((self.items["status"] == status).sum()) for status in STATUSES}
 
+    def matched_by(self) -> dict[str, int]:
+        """How many of the matched lines were found each way."""
+        methods = self.items.loc[self.items["status"] == MATCHED, "matched_by"]
+        return {
+            method: int((methods == method).sum()) for method in (BY_REFERENCE, BY_AMOUNT_AND_DATE)
+        }
+
 
 def find_cash_account(chart: pd.DataFrame) -> str | None:
     """The first asset account with "cash" or "bank" in its name."""
@@ -129,6 +139,7 @@ def _ledger_input(ledger: pd.DataFrame, cash_account: str) -> pd.DataFrame:
             "txn_id": cash["txn_id"].tolist(),
             "ledger_date": [_iso(text) for text in cash["date"]],
             "ledger_description": cash["description"].tolist(),
+            "ledger_reference": cash["reference"].tolist(),
             "amount": amounts,
         },
         dtype="str",
@@ -146,6 +157,7 @@ def _bank_input(bank: pd.DataFrame) -> pd.DataFrame:
             "bank_txn_id": bank["bank_txn_id"].tolist(),
             "bank_date": [_iso(text) for text in bank["date"]],
             "bank_description": bank["description"].tolist(),
+            "bank_reference": bank["reference"].tolist(),
             "amount": [f"{parse_money(text):f}" for text in bank["amount"]],
             "balance": [f"{parse_money(text):f}" for text in bank["balance"]],
         },
@@ -170,10 +182,13 @@ def _reason(item: dict) -> str:
     ledger_amount = format_money(item["ledger_amount"])
     bank_amount = format_money(item["bank_amount"])
     if item["status"] == MATCHED:
-        return "Found in both the ledger and the bank."
+        if item["matched_by"] == BY_REFERENCE:
+            return "Same reference and amount."
+        return f"Same amount, and the dates are within {WINDOW_DAYS} business days."
     if item["status"] == MISMATCH:
         return (
-            f"The ledger has {ledger_amount} but the bank has {bank_amount}, "
+            f"Reference {item['ledger_reference']}: the ledger has {ledger_amount} but the bank "
+            f"has {bank_amount}, "
             f"a difference of {format_money(abs(item['difference']))}."
         )
     if item["status"] == NOT_IN_LEDGER:
@@ -184,7 +199,10 @@ def _reason(item: dict) -> str:
     if item["ledger_amount"] is None:
         return "This ledger cash entry has no readable amount, so it cannot be matched."
     if item["ledger_date"] is None:
-        return f"The ledger has {ledger_amount} with no readable date, so it cannot be matched."
+        return (
+            f"The ledger has {ledger_amount} with no readable date, "
+            "and no bank line matches its reference."
+        )
     return (
         f"The ledger has {ledger_amount} on {format_date(item['ledger_date'])}, "
         "but no bank line matches it."

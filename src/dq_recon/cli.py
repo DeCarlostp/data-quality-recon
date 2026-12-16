@@ -81,6 +81,8 @@ def _print_reconciliation(recon: Reconciliation, cash_account: str, bank_lines: 
     print(f"\nBank reconciliation: ledger account {cash_account} to {bank_lines} bank lines\n")
     for status, count in recon.counts().items():
         print(f"{status:<20}{count:>5}")
+    by_reference, by_date = recon.matched_by().values()
+    print(f"\nOf the matched: {by_reference} by reference, {by_date} by amount and date")
 
     steps = [(label, format_money(amount)) for label, amount in recon.totals.steps()]
     width = max(len(label) for label, _ in steps)

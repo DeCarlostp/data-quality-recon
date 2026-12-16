@@ -21,10 +21,11 @@ LEDGER_COLUMNS = [
     "debit",
     "credit",
     "description",
+    "reference",  # EFT or invoice reference. Can be blank.
 ]
 # cost_centres lists the cost centres an account can use, separated by ";". Blank means any.
 CHART_COLUMNS = ["account_code", "account_name", "account_type", "cost_centres"]
-BANK_COLUMNS = ["bank_txn_id", "date", "description", "amount", "balance"]
+BANK_COLUMNS = ["bank_txn_id", "date", "description", "amount", "balance", "reference"]
 
 LEDGER_FILE = "general_ledger.csv"
 CHART_FILE = "chart_of_accounts.csv"

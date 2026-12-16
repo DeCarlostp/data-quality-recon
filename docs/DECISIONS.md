@@ -14,28 +14,43 @@ Short notes on why something was done one way and not another.
 - **Not pandas for this part.** pandas still loads the files. Matching each line only once, with
   a date window, is harder to read as a chain of merges.
 
-## Why a 3-day matching window
+## Why a window of 3 business days
 
-- **Banks post late.** A payment entered on Friday often reaches the statement on Monday, which
-  is 3 calendar days. Exact dates would report those as missing.
+This applies only when a line has no reference match.
+
+- **Banks post late.** A payment entered on Thursday often reaches the statement on Monday.
+  Exact dates would report it as missing.
+- **Business days, not calendar days.** Banks do not post on weekends, so Thursday to Monday is
+  really 2 days. A window of 3 calendar days would miss it. A longer calendar window would be
+  too loose midweek.
 - **Wider is riskier.** The longer the window, the more likely two unrelated payments of the same
   amount are matched, which hides a real problem. A false "missing" gets looked at; a false
   match does not.
 - **Both directions.** Direct debits and fees can reach the bank before someone enters them.
-- **Calendar days, not business days.** Business days would need a list of Queensland public
-  holidays. The cost: a payment entered on Thursday and posted on Monday, or held over Easter,
-  shows as missing on both sides and needs a person to clear it.
+- **Weekend entries** count as the Friday before.
+- **Public holidays are not handled.** They count as business days, so a payment held over a
+  long break may show as missing on both sides. Fixing that needs a list of holidays to maintain.
 
 The window is `WINDOW_DAYS` in `src/dq_recon/recon.py`.
 
-## How lines are matched
+## How lines are matched, and why reference comes first
 
-- **Each line is used once.** If the same amount appears several times, lines are paired in date
-  order, so two ledger entries can never both claim one bank line.
-- **Mismatches need the same description.** After exact matches, a leftover ledger entry and bank
-  line are called an amount mismatch only if the description (ignoring case), direction and
-  window all agree. Real bank descriptions often differ from the ledger's. Those items are still
-  reported, but as missing from each side.
+1. **Same reference** (ignoring upper and lower case): matched if the amounts agree, or an amount
+   mismatch if they do not. The dates do not matter.
+2. **No reference match:** same amount, within 3 business days.
+
+- **A reference identifies the payment.** An amount and date only suggest it. Two payments of the
+  same amount in one week are common, and the reference tells them apart.
+- **Descriptions are never used.** Banks word and shorten them in their own way, so they are shown
+  only to help the reader.
+- **Two different references can still match in step 2.** Banks often put their own reference on a
+  line, so a difference is not proof that the payments differ.
+- **A wrong amount with no shared reference is not called a mismatch.** Nothing reliable links the
+  two lines, so they are listed as missing from each side.
+- **Each line is used once.** If a reference is reused, lines with equal amounts are paired first
+  and the rest in date order. A reference reused every month, such as a customer number, could
+  therefore pair the wrong months and show a mismatch. One payment split into several bank lines
+  shows as a mismatch plus missing items.
 
 ## What the totals check proves
 

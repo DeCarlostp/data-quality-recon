@@ -55,8 +55,8 @@ effects of another error in this table, such as a line entered twice.
 
 `bank_statement.csv` differs from the ledger's cash entries in exactly these
 10 ways. Every other cash entry has one bank line for the same amount,
-posted up to 3 days later, as happens with a real bank. The running balance
-is correct throughout, so the totals reconcile once these are allowed for.
+posted up to 2 days later, or on the Monday if that falls on a weekend. The running
+balance is correct throughout, so the totals reconcile once these are allowed for.
 
 | Result | Ledger row | Transaction ID | Bank row | Bank ID | What was done |
 |---|---|---|---|---|---|
@@ -66,7 +66,24 @@ is correct throughout, so the totals reconcile once these are allowed for.
 | Missing from ledger | - | - | 23 | B00022 | Bank line added: MONTHLY ACCOUNT FEE, -25.00 |
 | Missing from ledger | - | - | 80 | B00079 | Bank line added: INTEREST RECEIVED, 812.35 |
 | Missing from ledger | - | - | 106 | B00105 | Bank line added: MERCHANT FEES, -142.80 |
-| Missing from ledger | - | - | 140 | B00139 | Bank line added: DIRECT DEBIT FICTIONAL INSURANCE, -1265.00 |
+| Missing from ledger | - | - | 139 | B00138 | Bank line added: DIRECT DEBIT FICTIONAL INSURANCE, -1265.00 |
 | Amount mismatch | 100 | T00099 | 30 | B00029 | Bank amount changed from -3793.90 to -7393.90 |
 | Amount mismatch | 103 | T00102 | 31 | B00030 | Bank amount changed from -7470.10 to -4770.10 |
 | Amount mismatch | 192 | T00190 | 58 | B00057 | Bank amount changed from -43072.20 to -34072.20 |
+
+## Different wording, still a match
+
+These 8 bank lines are not errors. The bank words the payment differently,
+but it should still match, by reference or by amount and date.
+40 bank lines for ledger payments have no reference, as often happens.
+
+| Ledger row | Transaction ID | Bank row | Bank ID | What was done |
+|---|---|---|---|---|
+| 10 | T00009 | 5 | B00004 | PAYMENT TO MOCK TRAVEL AGENCY reworded to DIRECT DEBIT MOCK TRAVEL PL AU (no reference, same amount) |
+| 122 | T00121 | 36 | B00035 | PAYMENT TO TEST TRAINING GROUP reworded to DIRECT DEBIT TEST TRAININ PL AU (has the reference) |
+| 134 | T00133 | 41 | B00040 | PAYMENT TO DEMO ENERGY reworded to DIRECT DEBIT DEMO ENERGY PL AU (has the reference) |
+| 158 | T00157 | 51 | B00050 | PAYMENT TO PLACEHOLDER MAINTENANCE reworded to DIRECT DEBIT PLACEHOLDER PL AU (has the reference) |
+| 332 | T00329 | 105 | B00104 | FORTNIGHTLY PAYROLL reworded to BULK PAYMENT SALARIES NETBANK (no reference, same amount) |
+| 365 | T00362 | 117 | B00116 | PAYMENT TO PLACEHOLDER MAINTENANCE reworded to DIRECT DEBIT PLACEHOLDER PL AU (no reference, same amount) |
+| 381 | T00377 | 121 | B00120 | PAYMENT TO SAMPLE CLOUD SERVICES reworded to DIRECT DEBIT SAMPLE CLOUD PL AU (has the reference) |
+| 436 | T00432 | 141 | B00140 | PAYMENT TO EXAMPLE STATIONERY CO reworded to DIRECT DEBIT EXAMPLE STAT PL AU (no reference, same amount) |
