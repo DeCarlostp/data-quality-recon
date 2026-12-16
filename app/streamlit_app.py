@@ -16,7 +16,14 @@ from dq_recon.loaders import (
     load_ledger,
 )
 from dq_recon.period import Period, main_financial_year, today_in_queensland
-from dq_recon.recon import MATCHED, STATUSES, WINDOW_DAYS, find_cash_account, reconcile
+from dq_recon.recon import (
+    MATCHED,
+    REFERENCE_WINDOW_DAYS,
+    STATUSES,
+    WINDOW_DAYS,
+    find_cash_account,
+    reconcile,
+)
 from dq_recon.rules import RULES, count_by_rule, run_rules
 
 SAMPLE_DIR = Path(__file__).resolve().parents[1] / "data" / "sample"
@@ -157,7 +164,8 @@ unmatched = sum(count for status, count in recon_counts.items() if status != MAT
 
 st.subheader(f"{recon_counts[MATCHED]} matched, {unmatched} to look into")
 st.caption(
-    f"Lines are matched by reference first ({by_reference} matched), then by the same amount "
+    f"Lines are matched by reference first, within {REFERENCE_WINDOW_DAYS} business days "
+    f"({by_reference} matched), then by the same amount "
     f"within {WINDOW_DAYS} business days ({by_date} matched). Descriptions can differ."
 )
 show_counts(recon_counts, STATUSES)

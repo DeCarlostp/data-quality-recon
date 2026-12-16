@@ -145,11 +145,53 @@ def test_reworded_bank_descriptions_still_match(ledger, bank):
     assert methods == {BY_REFERENCE, BY_AMOUNT_AND_DATE}
 
 
-def test_same_reference_matches_whatever_the_date_and_wording():
+def test_same_reference_matches_whatever_the_wording():
     ledger = make_ledger(("01/07/2025", "-5.00", "Pens", "EFT1"))
-    recon = reconcile(ledger, make_bank(("29/08/2025", "-5.00", "CARD 123", "eft1")), "1000")
+    recon = reconcile(ledger, make_bank(("14/07/2025", "-5.00", "CARD 123", "eft1")), "1000")
     assert pairs(recon, MATCHED) == [(2, 2)]
     assert recon.matched_by() == {BY_REFERENCE: 1, BY_AMOUNT_AND_DATE: 0}
+
+
+@pytest.mark.parametrize(("bank_amount", "status"), [("-5.00", MATCHED), ("-6.00", MISMATCH)])
+@pytest.mark.parametrize(
+    ("bank_date", "pairs_up"),
+    [
+        ("30/06/2025", False),  # Monday, 11 business days before
+        ("01/07/2025", True),  # Tuesday, 10 before
+        ("29/07/2025", True),  # Tuesday, 10 after
+        ("30/07/2025", False),  # Wednesday, 11 after
+    ],
+)
+def test_same_reference_needs_dates_within_ten_business_days(
+    bank_date, pairs_up, bank_amount, status
+):
+    ledger = make_ledger(("15/07/2025", "-5.00", "Rent", "CUST7"))  # a Tuesday
+    recon = reconcile(ledger, make_bank((bank_date, bank_amount, "DD", "CUST7")), "1000")
+    expected = {status: 1} if pairs_up else {NOT_IN_BANK: 1, NOT_IN_LEDGER: 1}
+    assert recon.counts() == dict.fromkeys(STATUSES, 0) | expected
+    assert recon.totals.reconciles
+
+
+@pytest.mark.parametrize(
+    ("august", "status"), [("-50.00", MATCHED), ("-55.00", MISMATCH)], ids=["same", "differs"]
+)
+def test_monthly_reference_never_pairs_the_wrong_months(august, status):
+    """The bank has no July line, so August and September must not shift up a month."""
+    ledger = make_ledger(
+        ("01/07/2025", "-50.00", "Rent", "CUST7"),
+        ("01/08/2025", "-50.00", "Rent", "CUST7"),
+        ("01/09/2025", "-50.00", "Rent", "CUST7"),
+    )
+    bank = make_bank(
+        ("04/08/2025", august, "DD CUST7", "CUST7"), ("02/09/2025", "-50.00", "DD", "CUST7")
+    )
+    recon = reconcile(ledger, bank, "1000")
+    assert (3, 2) in pairs(recon, status)
+    assert (4, 3) in pairs(recon, MATCHED)
+    missing = recon.items[recon.items["status"] == NOT_IN_BANK]
+    assert list(missing["ledger_row"]) == [2]
+    assert recon.counts()[NOT_IN_LEDGER] == 0
+    assert recon.totals.reconciles
 
 
 def test_reference_is_used_before_amount_and_date():

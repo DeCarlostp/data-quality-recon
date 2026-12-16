@@ -11,8 +11,9 @@ Newest entry at the top. Every PR adds one.
   naming the missing column.
 - The ledger and bank files need a new `reference` column (EFT or invoice reference). Its values
   can be blank.
-- Bank reconciliation in DuckDB (`src/dq_recon/sql/reconcile.sql`): matches by reference first,
-  then by amount within 3 business days. Lists amount mismatches (same reference, different
+- Bank reconciliation in DuckDB (`src/dq_recon/sql/reconcile.sql`): matches by reference first
+  (within 10 business days, so a reference reused monthly cannot pair the wrong months), then by
+  amount within 3 business days. Lists amount mismatches (same reference, different
   amount) and items missing from either side. Descriptions are never used to match.
 - The sample bank file has 10 known differences, 40 ledger payments with no bank reference, and 8
   lines worded differently from the ledger that must still match. Tests prove each one.

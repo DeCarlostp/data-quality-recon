@@ -13,7 +13,9 @@ import pandas as pd
 
 from dq_recon.formatting import format_date, format_money, parse_date, parse_money
 
-WINDOW_DAYS = 3  # business days, Monday to Friday
+# Business days, Monday to Friday.
+REFERENCE_WINDOW_DAYS = 10  # when the reference is the same
+WINDOW_DAYS = 3  # when matching on amount alone
 SQL = Path(__file__).parent / "sql" / "reconcile.sql"
 
 MATCHED = "Matched"
@@ -23,9 +25,9 @@ NOT_IN_LEDGER = "Missing from ledger"
 BY_REFERENCE = "Reference"
 BY_AMOUNT_AND_DATE = "Amount and date"
 STATUSES = {
-    MATCHED: "Same reference and amount, or the same amount with dates within "
-    f"{WINDOW_DAYS} business days.",
-    MISMATCH: "Same reference in the ledger and the bank, but the amounts differ.",
+    MATCHED: f"Same reference and amount within {REFERENCE_WINDOW_DAYS} business days, or the same "
+    f"amount within {WINDOW_DAYS} business days.",
+    MISMATCH: f"Same reference within {REFERENCE_WINDOW_DAYS} business days, but different amounts.",
     NOT_IN_BANK: "In the ledger, but not found on the bank statement.",
     NOT_IN_LEDGER: "On the bank statement, but not found in the ledger.",
 }
@@ -109,6 +111,7 @@ def reconcile(
     ledger: pd.DataFrame, bank: pd.DataFrame, cash_account: str, window_days: int = WINDOW_DAYS
 ) -> Reconciliation:
     with duckdb.connect() as connection:
+        connection.execute(f"SET VARIABLE reference_window_days = {REFERENCE_WINDOW_DAYS}")
         connection.execute(f"SET VARIABLE window_days = {int(window_days)}")
         connection.register("ledger_input", _ledger_input(ledger, cash_account))
         connection.register("bank_input", _bank_input(bank))
@@ -183,7 +186,10 @@ def _reason(item: dict) -> str:
     bank_amount = format_money(item["bank_amount"])
     if item["status"] == MATCHED:
         if item["matched_by"] == BY_REFERENCE:
-            return "Same reference and amount."
+            return (
+                "Same reference and amount, and the dates are within "
+                f"{REFERENCE_WINDOW_DAYS} business days."
+            )
         return f"Same amount, and the dates are within {WINDOW_DAYS} business days."
     if item["status"] == MISMATCH:
         return (
@@ -199,10 +205,7 @@ def _reason(item: dict) -> str:
     if item["ledger_amount"] is None:
         return "This ledger cash entry has no readable amount, so it cannot be matched."
     if item["ledger_date"] is None:
-        return (
-            f"The ledger has {ledger_amount} with no readable date, "
-            "and no bank line matches its reference."
-        )
+        return f"The ledger has {ledger_amount} with no readable date, so it cannot be matched."
     return (
         f"The ledger has {ledger_amount} on {format_date(item['ledger_date'])}, "
         "but no bank line matches it."

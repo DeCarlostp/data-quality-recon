@@ -16,7 +16,7 @@ Short notes on why something was done one way and not another.
 
 ## Why a window of 3 business days
 
-This applies only when a line has no reference match.
+This applies only when a line has no reference match. Reference matches get 10 (see below).
 
 - **Banks post late.** A payment entered on Thursday often reaches the statement on Monday.
   Exact dates would report it as missing.
@@ -31,16 +31,21 @@ This applies only when a line has no reference match.
 - **Public holidays are not handled.** They count as business days, so a payment held over a
   long break may show as missing on both sides. Fixing that needs a list of holidays to maintain.
 
-The window is `WINDOW_DAYS` in `src/dq_recon/recon.py`.
+The windows are `WINDOW_DAYS` and `REFERENCE_WINDOW_DAYS` in `src/dq_recon/recon.py`.
 
 ## How lines are matched, and why reference comes first
 
 1. **Same reference** (ignoring upper and lower case): matched if the amounts agree, or an amount
-   mismatch if they do not. The dates do not matter.
+   mismatch if they do not. The dates must be within 10 business days.
 2. **No reference match:** same amount, within 3 business days.
 
 - **A reference identifies the payment.** An amount and date only suggest it. Two payments of the
   same amount in one week are common, and the reference tells them apart.
+- **Why 10 business days for references.** Some references are reused every month, such as a
+  customer number. Without a limit, one missing payment would pair every later month with the
+  wrong one. Ten business days is two weeks, so it allows for slow payments but stays well short
+  of a month. A reference reused weekly or fortnightly could still pair the wrong payments. A
+  payment that takes longer than 10 business days shows as missing on both sides.
 - **Descriptions are never used.** Banks word and shorten them in their own way, so they are shown
   only to help the reader.
 - **Two different references can still match in step 2.** Banks often put their own reference on a
@@ -48,8 +53,7 @@ The window is `WINDOW_DAYS` in `src/dq_recon/recon.py`.
 - **A wrong amount with no shared reference is not called a mismatch.** Nothing reliable links the
   two lines, so they are listed as missing from each side.
 - **Each line is used once.** If a reference is reused, lines with equal amounts are paired first
-  and the rest in date order. A reference reused every month, such as a customer number, could
-  therefore pair the wrong months and show a mismatch. One payment split into several bank lines
+  and the rest in date order. One payment split into several bank lines
   shows as a mismatch plus missing items.
 
 ## What the totals check proves

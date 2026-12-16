@@ -1,8 +1,9 @@
 -- Reconcile the ledger's cash entries to the bank statement.
 --
 -- Input   ledger_input, bank_input   text tables registered by recon.py
---         window_days                how many business days apart two dates can be and still
---                                    match
+--         reference_window_days      how many business days apart two dates can be when the
+--                                    reference is the same
+--         window_days                the same, when matching on amount alone
 -- Output  recon_items                one row per match, mismatch or unmatched item
 --         recon_totals               one row: ledger closing balance to bank closing balance
 --
@@ -44,106 +45,108 @@ SELECT
     business_day_number(CAST(bank_date AS DATE)) AS business_day
 FROM bank_input;
 
--- 2. Match by reference first. The dates and descriptions do not have to agree.
+-- How lines are paired. Used by every matching step below.
 --
--- A reference is normally used once. If it is used more than once, pair the lines that have
--- the same amount first, then pair what is left in date order. Those are amount mismatches.
-
-CREATE TEMP TABLE reference_matches AS
-WITH ledger_numbered AS (
-    SELECT
-        ledger_row, reference_key, ledger_amount AS amount,
-        row_number() OVER (
-            PARTITION BY reference_key, ledger_amount ORDER BY ledger_date, ledger_row
-        ) AS place
-    FROM ledger_cash
-    WHERE reference_key <> '' AND ledger_amount IS NOT NULL
-),
-bank_numbered AS (
-    SELECT
-        bank_row, reference_key, bank_amount AS amount,
-        row_number() OVER (
-            PARTITION BY reference_key, bank_amount ORDER BY bank_date, line_number
-        ) AS place
-    FROM bank
-    WHERE reference_key <> ''
-)
-SELECT l.ledger_row, b.bank_row
-FROM ledger_numbered AS l
-JOIN bank_numbered AS b USING (reference_key, amount, place);
-
-CREATE TEMP TABLE mismatches AS
-WITH ledger_left AS (
-    SELECT
-        ledger_row, reference_key,
-        row_number() OVER (PARTITION BY reference_key ORDER BY ledger_date, ledger_row) AS place
-    FROM ledger_cash
-    WHERE reference_key <> '' AND ledger_amount IS NOT NULL
-      AND ledger_row NOT IN (SELECT ledger_row FROM reference_matches)
-),
-bank_left AS (
-    SELECT
-        bank_row, reference_key,
-        row_number() OVER (PARTITION BY reference_key ORDER BY bank_date, line_number) AS place
-    FROM bank
-    WHERE reference_key <> ''
-      AND bank_row NOT IN (SELECT bank_row FROM reference_matches)
-)
-SELECT l.ledger_row, b.bank_row
-FROM ledger_left AS l
-JOIN bank_left AS b USING (reference_key, place);
-
--- 3. Fall back to amount and date for lines with no reference match: same amount, dates
---    within the window, each line used once.
+-- Takes two tables of lines, each with a match_key, and pairs lines that have the same key
+-- and dates no more than max_days business days apart. Each line is used once.
 --
--- For each amount, line up the ledger entries and the bank lines in date order, then walk
--- down both queues together. If the two at the front are close enough they match. If not,
--- the older one has no partner, so skip it. This matches as many pairs as possible even
--- when the same amount appears several times.
+-- For each key, line up the ledger entries and the bank lines in date order, then walk down
+-- both queues together. If the two at the front are close enough they pair. If not, the
+-- older one has no partner, so skip it. This makes as many pairs as possible even when the
+-- same key appears several times.
 
-CREATE TEMP TABLE date_matches AS
+CREATE TEMP MACRO pair_by_date(ledger_lines, bank_lines, max_days) AS TABLE
 WITH RECURSIVE
 ledger_queue AS (
     SELECT
-        ledger_row, business_day, ledger_amount AS amount,
-        row_number() OVER (PARTITION BY ledger_amount ORDER BY ledger_date, ledger_row) AS place
-    FROM ledger_cash
-    WHERE ledger_date IS NOT NULL AND ledger_amount IS NOT NULL
-      AND ledger_row NOT IN (SELECT ledger_row FROM reference_matches)
-      AND ledger_row NOT IN (SELECT ledger_row FROM mismatches)
+        ledger_row, match_key, business_day,
+        row_number() OVER (PARTITION BY match_key ORDER BY ledger_date, ledger_row) AS place
+    FROM query_table(ledger_lines)
 ),
 bank_queue AS (
     SELECT
-        bank_row, business_day, bank_amount AS amount,
-        row_number() OVER (PARTITION BY bank_amount ORDER BY bank_date, line_number) AS place
-    FROM bank
-    WHERE bank_row NOT IN (SELECT bank_row FROM reference_matches)
-      AND bank_row NOT IN (SELECT bank_row FROM mismatches)
+        bank_row, match_key, business_day,
+        row_number() OVER (PARTITION BY match_key ORDER BY bank_date, line_number) AS place
+    FROM query_table(bank_lines)
 ),
 walk AS (
-    SELECT l.ledger_row, b.bank_row, l.amount, l.place AS ledger_place, b.place AS bank_place,
+    SELECT l.ledger_row, b.bank_row, l.match_key, l.place AS ledger_place, b.place AS bank_place,
            b.business_day - l.business_day AS days_later
     FROM ledger_queue AS l
-    JOIN bank_queue AS b ON b.amount = l.amount
+    JOIN bank_queue AS b ON b.match_key = l.match_key
     WHERE l.place = 1 AND b.place = 1
 
     UNION ALL
 
-    SELECT l.ledger_row, b.bank_row, l.amount, l.place, b.place,
+    SELECT l.ledger_row, b.bank_row, l.match_key, l.place, b.place,
            b.business_day - l.business_day
     FROM walk
     JOIN ledger_queue AS l
-        ON l.amount = walk.amount
-        AND l.place = walk.ledger_place
-            + CASE WHEN walk.days_later < -getvariable('window_days') THEN 0 ELSE 1 END
+        ON l.match_key = walk.match_key
+        AND l.place = walk.ledger_place + CASE WHEN walk.days_later < -max_days THEN 0 ELSE 1 END
     JOIN bank_queue AS b
-        ON b.amount = walk.amount
-        AND b.place = walk.bank_place
-            + CASE WHEN walk.days_later > getvariable('window_days') THEN 0 ELSE 1 END
+        ON b.match_key = walk.match_key
+        AND b.place = walk.bank_place + CASE WHEN walk.days_later > max_days THEN 0 ELSE 1 END
 )
 SELECT ledger_row, bank_row
 FROM walk
-WHERE abs(days_later) <= getvariable('window_days');
+WHERE abs(days_later) <= max_days;
+
+-- 2. Match by reference first, with dates within the reference window. The window stops a
+--    reference that is reused every month from pairing the wrong months.
+
+-- 2a. Same reference and same amount: matched.
+
+CREATE TEMP VIEW ledger_by_reference AS
+SELECT *, row(reference_key, ledger_amount) AS match_key
+FROM ledger_cash
+WHERE reference_key <> '' AND ledger_date IS NOT NULL AND ledger_amount IS NOT NULL;
+
+CREATE TEMP VIEW bank_by_reference AS
+SELECT *, row(reference_key, bank_amount) AS match_key
+FROM bank
+WHERE reference_key <> '';
+
+CREATE TEMP TABLE reference_matches AS
+FROM pair_by_date(
+    'ledger_by_reference', 'bank_by_reference', getvariable('reference_window_days')
+);
+
+-- 2b. Same reference but a different amount, from what is left: amount mismatch.
+
+CREATE TEMP VIEW ledger_reference_left AS
+SELECT * REPLACE (reference_key AS match_key)
+FROM ledger_by_reference
+WHERE ledger_row NOT IN (SELECT ledger_row FROM reference_matches);
+
+CREATE TEMP VIEW bank_reference_left AS
+SELECT * REPLACE (reference_key AS match_key)
+FROM bank_by_reference
+WHERE bank_row NOT IN (SELECT bank_row FROM reference_matches);
+
+CREATE TEMP TABLE mismatches AS
+FROM pair_by_date(
+    'ledger_reference_left', 'bank_reference_left', getvariable('reference_window_days')
+);
+
+-- 3. Lines with no reference match fall back to the same amount, with dates within the
+--    shorter window.
+
+CREATE TEMP VIEW ledger_by_amount AS
+SELECT *, ledger_amount AS match_key
+FROM ledger_cash
+WHERE ledger_date IS NOT NULL AND ledger_amount IS NOT NULL
+  AND ledger_row NOT IN (SELECT ledger_row FROM reference_matches)
+  AND ledger_row NOT IN (SELECT ledger_row FROM mismatches);
+
+CREATE TEMP VIEW bank_by_amount AS
+SELECT *, bank_amount AS match_key
+FROM bank
+WHERE bank_row NOT IN (SELECT bank_row FROM reference_matches)
+  AND bank_row NOT IN (SELECT bank_row FROM mismatches);
+
+CREATE TEMP TABLE date_matches AS
+FROM pair_by_date('ledger_by_amount', 'bank_by_amount', getvariable('window_days'));
 
 -- 4. Put every line from both sides into one list. The full join keeps unmatched lines.
 
