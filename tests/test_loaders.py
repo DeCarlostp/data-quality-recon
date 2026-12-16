@@ -2,7 +2,14 @@ from io import BytesIO
 
 import pytest
 
-from dq_recon.loaders import LEDGER_COLUMNS, LoadError, load_chart, load_ledger
+from dq_recon.loaders import (
+    BANK_COLUMNS,
+    LEDGER_COLUMNS,
+    LoadError,
+    load_bank,
+    load_chart,
+    load_ledger,
+)
 
 HEADER = ",".join(LEDGER_COLUMNS)
 
@@ -31,4 +38,18 @@ def test_empty_files_and_empty_chart_are_rejected():
     with pytest.raises(LoadError, match="could not be read"):
         load_ledger(BytesIO(b""))
     with pytest.raises(LoadError, match="no accounts"):
-        load_chart(BytesIO(b"account_code,account_name,account_type\n"))
+        load_chart(BytesIO(b"account_code,account_name,account_type,cost_centres\n"))
+
+
+@pytest.mark.parametrize(
+    ("lines", "message"),
+    [
+        ("", "no lines"),
+        ("B1,01/07/2025,Fee,abc,5.00\n", 'row 2: the amount "abc" cannot be read'),
+        ("B1,01/07/2025,Fee,5.00,\n", "row 2: the balance is blank"),
+        ("B1,31/02/2025,Fee,5.00,5.00\n", "row 2: the date"),
+    ],
+)
+def test_unreadable_bank_lines_are_rejected(lines, message):
+    with pytest.raises(LoadError, match=message):
+        load_bank(BytesIO(f"{','.join(BANK_COLUMNS)}\n{lines}".encode()))

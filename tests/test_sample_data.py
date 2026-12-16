@@ -21,11 +21,11 @@ def test_clean_journals_balance_before_errors_are_added():
     assert set(totals.values()) == {Decimal(0)}
 
 
-def test_bank_agrees_with_ledger_cash_lines():
-    sample = generate_sample.generate()
+def test_clean_bank_agrees_with_ledger_cash_lines():
+    ledger, bank = generate_sample.build_clean(generate_sample.random.Random(generate_sample.SEED))
     cash = [
         Decimal(line["debit"] or 0) - Decimal(line["credit"] or 0)
-        for line in sample.ledger
+        for line in ledger
         if line["account_code"] == generate_sample.CASH
     ]
-    assert sorted(cash) == sorted(Decimal(line["amount"]) for line in sample.bank)
+    assert sorted(cash) == sorted(Decimal(line["amount"]) for line in bank)

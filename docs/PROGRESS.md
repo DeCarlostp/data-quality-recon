@@ -2,6 +2,34 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 16/12/2026 · Brief B: full rule set and bank reconciliation
+
+- 4 new rules: journal does not balance, date outside the reporting period or in the future,
+  negative or zero amount, cost centre not valid for the account (a warning). The sample ledger
+  now has 40 known errors; the first 17 are unchanged.
+- The chart of accounts needs a new `cost_centres` column. Older chart files get a message
+  naming the missing column.
+- The ledger and bank files need a new `reference` column (EFT or invoice reference). Its values
+  can be blank.
+- Bank reconciliation in DuckDB (`src/dq_recon/sql/reconcile.sql`): matches by reference first
+  (within 10 business days, so a reference reused monthly cannot pair the wrong months), then by
+  amount within 3 business days. Lists amount mismatches (same reference, different
+  amount) and items missing from either side. Descriptions are never used to match.
+- The sample bank file has 10 known differences, 40 ledger payments with no bank reference, and 8
+  lines worded differently from the ledger that must still match. Tests prove each one.
+- The totals check runs from opening balance to closing balance and shows any unexplained amount.
+- The app asks for the bank file, reporting period and cash account. The CLI prints the
+  reconciliation and has `--from`, `--to` and `--cash-account`.
+- Added `docs/DECISIONS.md`.
+- Next: Brief C (Excel exceptions report + app polish).
+- To check on the preview link, using the sample data:
+  - Data quality shows 40 exceptions.
+  - Bank reconciliation shows 154 matched and 10 to look into: 3 mismatches, 3 missing from the
+    bank and 4 missing from the ledger. 114 matched by reference, 40 by amount and date.
+  - The totals check is green, with a closing balance of $2,453,911.45 and a $0.00 difference.
+  - Changing "Period end" to 30/09/2025 raises the date exceptions.
+  - It reads well on a phone.
+
 ## 16/12/2026 · Cost limits
 
 - Both deploy commands in the pipeline now use `--max-instances 1 --timeout 300`. The live
@@ -40,6 +68,6 @@ Newest entry at the top. Every PR adds one.
 ## Plan
 
 - [x] A · Walking skeleton, first deploy
-- [ ] B · Full rule set + DuckDB reconciliation (ledger vs bank)
+- [x] B · Full rule set + DuckDB reconciliation (ledger vs bank)
 - [ ] C · Excel exceptions report + app polish (dark theme, phone-friendly)
 - [ ] D · README for reviewers, screenshots, DECISIONS.md
