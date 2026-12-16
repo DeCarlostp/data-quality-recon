@@ -52,7 +52,7 @@ jobs:
         run: |
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "${{ vars.GCP_RUNTIME_SA }}" \
-            --allow-unauthenticated --max-instances 2 --memory 512Mi --quiet
+            --allow-unauthenticated --max-instances 1 --timeout 300 --memory 512Mi --quiet
           gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest --quiet
 
       - name: Deploy preview (pull request)
@@ -67,7 +67,7 @@ jobs:
           fi
           gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" \
             --service-account "${{ vars.GCP_RUNTIME_SA }}" \
-            --tag "$TAG" --no-traffic --max-instances 2 --memory 512Mi --quiet
+            --tag "$TAG" --no-traffic --max-instances 1 --timeout 300 --memory 512Mi --quiet
           URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json \
             | jq -r --arg t "$TAG" '.status.traffic[] | select(.tag==$t) | .url')
           gh pr comment "${{ github.event.pull_request.number }}" \

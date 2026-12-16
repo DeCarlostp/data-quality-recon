@@ -2,6 +2,19 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 16/12/2026 · Cost limits
+
+- Both deploy commands in the pipeline now use `--max-instances 1 --timeout 300`. The live
+  service was already changed by hand; this stops the next deploy undoing it.
+- Set up in Google Cloud, not in this repo:
+  - Budget "portfolio-cap": A$20 a month across the billing account, with emails at 50%, 90%
+    and 100% of actual spend before credits. It warns only; it does not stop spending.
+  - Image cleanup on the `portfolio` registry: keep the 5 newest versions, delete others older
+    than 7 days. One build stores 3 versions, so 5 versions is just under 2 builds.
+- Next: Brief B (full rule set + DuckDB reconciliation).
+- To check on the preview link: the app loads and the sample data shows 17 exceptions. This is
+  the first PR to get a preview.
+
 ## 16/12/2026 · Brief A: walking skeleton
 
 - Sample data generator: 502 ledger rows, 160 bank rows and a chart of accounts, with 17
@@ -26,7 +39,7 @@ Newest entry at the top. Every PR adds one.
 
 ## Plan
 
-- [ ] A · Walking skeleton, first deploy
+- [x] A · Walking skeleton, first deploy
 - [ ] B · Full rule set + DuckDB reconciliation (ledger vs bank)
 - [ ] C · Excel exceptions report + app polish (dark theme, phone-friendly)
 - [ ] D · README for reviewers, screenshots, DECISIONS.md
