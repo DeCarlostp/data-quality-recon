@@ -10,6 +10,8 @@ from typing import BinaryIO
 
 import pandas as pd
 
+from dq_recon.formatting import parse_date, parse_money
+
 LEDGER_COLUMNS = [
     "txn_id",
     "journal_id",
@@ -20,10 +22,13 @@ LEDGER_COLUMNS = [
     "credit",
     "description",
 ]
-CHART_COLUMNS = ["account_code", "account_name", "account_type"]
+# cost_centres lists the cost centres an account can use, separated by ";". Blank means any.
+CHART_COLUMNS = ["account_code", "account_name", "account_type", "cost_centres"]
+BANK_COLUMNS = ["bank_txn_id", "date", "description", "amount", "balance"]
 
 LEDGER_FILE = "general_ledger.csv"
 CHART_FILE = "chart_of_accounts.csv"
+BANK_FILE = "bank_statement.csv"
 
 
 class LoadError(Exception):
@@ -40,6 +45,19 @@ def load_chart(source: Path | BinaryIO) -> pd.DataFrame:
         # Otherwise every ledger row would be reported as an unknown account.
         raise LoadError("The chart of accounts file has no accounts in it.")
     return chart
+
+
+def load_bank(source: Path | BinaryIO) -> pd.DataFrame:
+    """Every line must be readable: skipping one would make the totals wrong."""
+    bank = _load(source, BANK_COLUMNS, "bank statement")
+    if bank.empty:
+        raise LoadError("The bank statement file has no lines in it.")
+    for column, parse in [("date", parse_date), ("amount", parse_money), ("balance", parse_money)]:
+        for row, text in zip(bank["row"], bank[column], strict=True):
+            if parse(text) is None:
+                problem = f'"{text}" cannot be read' if text else "is blank"
+                raise LoadError(f"Bank statement row {row}: the {column} {problem}.")
+    return bank
 
 
 def _load(source: Path | BinaryIO, required: list[str], label: str) -> pd.DataFrame:

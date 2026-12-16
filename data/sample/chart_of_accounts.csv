@@ -1,19 +1,19 @@
-account_code,account_name,account_type
-1000,Cash at bank,Asset
-1100,Trade receivables,Asset
-1200,GST paid,Asset
-1500,Plant and equipment,Asset
-2000,Trade payables,Liability
-2100,GST collected,Liability
-2200,PAYG withholding payable,Liability
-3000,Accumulated surplus,Equity
-4000,State grant funding,Revenue
-4100,User charges and fees,Revenue
-5000,Salaries and wages,Expense
-5010,Employer superannuation,Expense
-5100,Office supplies,Expense
-5110,IT software and services,Expense
-5120,Utilities,Expense
-5130,Repairs and maintenance,Expense
-5140,Travel,Expense
-5150,Training and development,Expense
+account_code,account_name,account_type,cost_centres
+1000,Cash at bank,Asset,CC100;CC200;CC300;CC400
+1100,Trade receivables,Asset,CC100;CC200;CC300;CC400
+1200,GST paid,Asset,CC100;CC200;CC300;CC400
+1500,Plant and equipment,Asset,CC100;CC200;CC300;CC400
+2000,Trade payables,Liability,CC100;CC200;CC300;CC400
+2100,GST collected,Liability,CC100;CC200;CC300;CC400
+2200,PAYG withholding payable,Liability,CC100;CC200;CC300;CC400
+3000,Accumulated surplus,Equity,CC100;CC200;CC300;CC400
+4000,State grant funding,Revenue,CC100
+4100,User charges and fees,Revenue,CC200;CC300
+5000,Salaries and wages,Expense,CC100;CC200;CC300;CC400
+5010,Employer superannuation,Expense,CC100;CC200;CC300;CC400
+5100,Office supplies,Expense,CC100;CC200;CC300;CC400
+5110,IT software and services,Expense,CC100;CC400
+5120,Utilities,Expense,CC100;CC200;CC300;CC400
+5130,Repairs and maintenance,Expense,CC200;CC300
+5140,Travel,Expense,CC100;CC200;CC300;CC400
+5150,Training and development,Expense,CC100;CC200;CC300;CC400
