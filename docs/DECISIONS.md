@@ -74,3 +74,13 @@ rules: as a duplicate, and because its journal no longer balances.
 The default is the financial year most ledger dates fall in, so the app works without setup and
 a few wrong dates cannot shift it. It is always shown and can be changed. "In the future" uses
 today's date in Queensland, because the cloud server runs on UTC.
+
+## Why the Excel report holds values, not formulas
+
+- **It shows everywhere.** Phone and email previews often do not calculate formulas, so totals
+  would look blank or zero.
+- **It is a record of one run.** The figures are the ones the tests check, and they cannot change
+  when someone sorts or deletes a row. The cost: correcting an amount in the workbook does not
+  update the totals. Fix the source file and run it again.
+- **Two tab names are shortened**, because Excel allows 31 characters. The Summary tab has the
+  full rule names.
