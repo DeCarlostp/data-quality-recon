@@ -14,3 +14,4 @@ def test_format_money(text, shown):
 def test_format_date():
     assert format_date("2025-07-01") == "01/07/2025"
     assert format_date("01/07/2025") == "01/07/2025"
+    assert format_date("01/07/0025") == "01/07/0025"

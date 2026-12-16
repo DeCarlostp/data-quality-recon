@@ -13,6 +13,7 @@ Newest entry at the top. Every PR adds one. What the PRs taught is under [Lesson
 - The reporting period and cash account moved into a section that opens when tapped, so the
   results come first on a phone.
 - Checked at 390px wide: tables scroll sideways inside their own box and the page does not.
+- Fixed: on the live site, a date with the year mistyped as 0025 was shown as 25.
 - Added the Lessons section below.
 - Next: Brief D (README for reviewers, screenshots).
 - To check on the preview link, on a phone, using the sample data:
@@ -92,6 +93,10 @@ Newest entry at the top. Every PR adds one. What the PRs taught is under [Lesson
 
 Newest first. Add one whenever a PR teaches something.
 
+- **PR #4: passing on a Mac is not passing on the server.** The first push failed CI. Python on
+  Linux writes the year 0025 as 25 and on a Mac as 0025, so the live site was showing a mistyped
+  year as a normal-looking date. Lesson: CI should run on the same system as the live app, and a
+  test that fails there may have found a real bug, so fix the code and not the test.
 - **PR #4: text from a file can turn into a formula.** The Excel library treats any text starting
   with "=" as a formula, so a description in an uploaded ledger could have run as one in the
   report. All text is now written as plain text, with a test. Lesson: treat uploaded data as

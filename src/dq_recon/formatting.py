@@ -42,4 +42,5 @@ def format_date(value: str | date | None) -> str:
     if value is None:
         return ""
     day = parse_date(value) if isinstance(value, str) else value
-    return value if day is None else day.strftime("%d/%m/%Y")
+    # Not %Y: on Linux it shows the year 0025 as 25, which hides a mistyped year.
+    return value if day is None else f"{day:%d/%m}/{day.year:04d}"
