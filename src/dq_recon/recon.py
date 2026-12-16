@@ -27,7 +27,7 @@ BY_AMOUNT_AND_DATE = "Amount and date"
 STATUSES = {
     MATCHED: f"Same reference and amount within {REFERENCE_WINDOW_DAYS} business days, or the same "
     f"amount within {WINDOW_DAYS} business days.",
-    MISMATCH: f"Same reference within {REFERENCE_WINDOW_DAYS} business days, but different amounts.",
+    MISMATCH: f"Same reference within {REFERENCE_WINDOW_DAYS} business days, different amounts.",
     NOT_IN_BANK: "In the ledger, but not found on the bank statement.",
     NOT_IN_LEDGER: "On the bank statement, but not found in the ledger.",
 }
