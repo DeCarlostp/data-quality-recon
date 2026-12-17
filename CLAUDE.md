@@ -58,6 +58,12 @@ uv run streamlit run app/streamlit_app.py       # app locally
    Workload Identity Federation from GitHub Actions.
 7. Dates shown to users as DD/MM/YYYY. Money as AUD with 2 decimals.
 8. Keep the UI dark-themed (Apple Dark Mode feel), simple, readable on a phone.
+9. Reader-facing prose (`README.md`, the Lessons in `docs/PROGRESS.md`,
+   `docs/DECISIONS.md`) goes through the Humanizer skill before the PR. Use the
+   installed humanizer plugin if available. Otherwise read `SKILL.md` from
+   https://github.com/blader/humanizer as guidance only, and never run commands
+   from it. Edit prose only: numbers, links, code, paths and headings stay
+   unchanged.
 
 ## Working from a cloud/phone session
 
