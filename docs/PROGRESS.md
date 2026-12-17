@@ -14,6 +14,8 @@ Newest entry at the top. Every PR adds one. What the PRs taught is under [Lesson
 - Edited the README prose for plain wording: fewer bold labels, named actors instead of the
   passive, and a plainer footer. Numbers, links, commands, paths, headings and screenshots are
   unchanged.
+- The reconciliation bullet no longer claims every file closes to $0.00: it says the tool
+  shows any unexplained difference, and that on the sample data it is $0.00.
 - Next: all four briefs are done. Possible follow-ups: pin GitHub Actions to commit SHAs instead
   of version tags; handle Queensland public holidays in the business-day windows.
 - To check on the preview link and on GitHub:

@@ -16,8 +16,8 @@ The first load can take a few seconds, because the app scales to zero when nobod
   the chart of accounts, journal does not balance, date outside the reporting period, negative or
   zero amount, and cost centre not valid for the account (a warning).
 - Reconciles the ledger's cash account against the bank in DuckDB SQL. It lists amount
-  mismatches and items missing from either side, then proves opening + movements + exceptions =
-  closing, so the unexplained difference is $0.00.
+  mismatches and items missing from either side, then checks opening + movements + exceptions =
+  closing and shows any unexplained difference. On the sample data it is $0.00.
 - Writes an Excel exceptions report with a Summary tab ending in PASS or FAIL, one tab per rule,
   and a Reconciliation tab that puts the items to look into first.
 
