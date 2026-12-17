@@ -4,27 +4,27 @@ Checks a general ledger for data quality problems, reconciles it against the ban
 cent, and hands back an Excel exceptions report a non-technical reader can act on.
 
 **Live app:** https://data-quality-recon-acd3agxipa-ts.a.run.app
-(the first load can take a few seconds: the app scales to zero when nobody is using it)
+The first load can take a few seconds, because the app scales to zero when nobody is using it.
 
 ![Summary: 40 exceptions, 154 matched, $0.00 unexplained](docs/screenshots/summary.png)
 
 ## What it does
 
-- **Loads** a general ledger, bank statement and chart of accounts from CSV (sample data built in,
-  or upload your own) with pandas, and says plainly which column is missing if a file is wrong.
-- **Runs 7 validation rules:** missing required fields, duplicate transaction ID, account not in
+- Loads a general ledger, bank statement and chart of accounts from CSV with pandas. The sample
+  data is built in, or you can upload your own. If a file is missing a column, it names the column.
+- Runs 7 validation rules: missing required fields, duplicate transaction ID, account not in
   the chart of accounts, journal does not balance, date outside the reporting period, negative or
   zero amount, and cost centre not valid for the account (a warning).
-- **Reconciles the ledger's cash account against the bank** in DuckDB SQL: lists amount
+- Reconciles the ledger's cash account against the bank in DuckDB SQL. It lists amount
   mismatches and items missing from either side, then proves opening + movements + exceptions =
-  closing, so the unexplained difference is **$0.00**.
-- **Writes an Excel exceptions report:** a Summary tab ending in PASS or FAIL, one tab per rule,
-  and a Reconciliation tab with the items to look into first.
+  closing, so the unexplained difference is $0.00.
+- Writes an Excel exceptions report with a Summary tab ending in PASS or FAIL, one tab per rule,
+  and a Reconciliation tab that puts the items to look into first.
 
 ## Results on the sample data
 
-The sample data is synthetic, with errors seeded on purpose and listed in
-[`data/sample/SEEDED_ERRORS.md`](data/sample/SEEDED_ERRORS.md). Tests prove each one is found.
+The sample data is synthetic. Its errors were seeded on purpose and are listed in
+[`data/sample/SEEDED_ERRORS.md`](data/sample/SEEDED_ERRORS.md), and the tests prove each one is found.
 
 | | |
 |---|---|
@@ -60,9 +60,9 @@ The reasoning and trade-offs are in [docs/DECISIONS.md](docs/DECISIONS.md). In s
 
 - **Money as `DECIMAL(18,2)`**, never floats, so cents add up exactly and the totals close to $0.00.
 - **Reference-first matching:** same payment reference within 10 business days, then same amount
-  within **3 business days**, because banks post late and skip weekends. Descriptions are never
+  within 3 business days, because banks post late and skip weekends. Descriptions are never
   used to match.
-- **Formula-injection protection:** uploaded text is written to Excel as plain text, so a
+- **Formula-injection protection:** the report writes uploaded text to Excel as plain text, so a
   description starting with `=` cannot run as a formula.
 - **Keyless deploys:** GitHub Actions signs in to Google Cloud with Workload Identity Federation.
   There are no service account keys or secrets in the repo.
@@ -72,7 +72,8 @@ The reasoning and trade-offs are in [docs/DECISIONS.md](docs/DECISIONS.md). In s
 - **Pinned actions:** every GitHub Action is pinned to a release (a major version tag, and an
   exact version for setup-uv), all on Node 24. Pinning to commit SHAs is a possible next step.
 - **Cost controls:** Cloud Run scales to zero when idle, with at most 1 instance and a 300 second
-  timeout. A monthly budget alert and an image cleanup policy sit outside the repo.
+  timeout. A monthly budget alert and an image cleanup policy are set up in
+  Google Cloud, outside the repo.
 
 ## Lessons
 
@@ -92,5 +93,5 @@ uv run streamlit run app/streamlit_app.py        # the web app
 
 ---
 
-Synthetic data only: every name, account and amount is made up. Built with Claude Code as a
-coding assistant; the design, review and decisions are mine.
+All the data is synthetic: every name, account and amount is made up. I built this with Claude
+Code as a coding assistant. The design, the review and the decisions are mine.

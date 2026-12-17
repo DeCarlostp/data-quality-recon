@@ -11,6 +11,9 @@ Newest entry at the top. Every PR adds one. What the PRs taught is under [Lesson
   locally on the sample data: summary numbers, Exceptions tab, Reconciliation tab with the totals
   check, and phone width (iPhone 13 size).
 - No code changes. DECISIONS.md already covered the decisions the README links to.
+- Edited the README prose for plain wording: fewer bold labels, named actors instead of the
+  passive, and a plainer footer. Numbers, links, commands, paths, headings and screenshots are
+  unchanged.
 - Next: all four briefs are done. Possible follow-ups: pin GitHub Actions to commit SHAs instead
   of version tags; handle Queensland public holidays in the business-day windows.
 - To check on the preview link and on GitHub:
