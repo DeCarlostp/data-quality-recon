@@ -18,6 +18,7 @@ from dq_recon.loaders import (
 )
 from dq_recon.period import main_financial_year, today_in_queensland
 from dq_recon.recon import Reconciliation, find_cash_account, reconcile
+from dq_recon.report import report_bytes
 from dq_recon.rules import RULES, count_by_rule, run_rules
 
 
@@ -26,6 +27,13 @@ def _date(text: str) -> date:
     if day is None:
         raise argparse.ArgumentTypeError(f'"{text}" is not a date like 01/07/2025')
     return day
+
+
+def _xlsx(text: str) -> Path:
+    path = Path(text)
+    if path.suffix.lower() != ".xlsx":
+        raise argparse.ArgumentTypeError(f'"{text}" should end in .xlsx')
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--cash-account", help="ledger account to reconcile (default: found from its name)"
     )
+    parser.add_argument("--out", type=_xlsx, help="write an Excel report, such as report.xlsx")
     args = parser.parse_args(argv)
 
     try:
@@ -73,7 +82,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{rule.name:<{width}}  {rule.severity:<8}  {counts[rule.name]:>10}")
     print(f"\nTotal exceptions: {len(exceptions)}")
 
-    _print_reconciliation(reconcile(ledger, bank, cash_account), cash_account, len(bank))
+    recon = reconcile(ledger, bank, cash_account)
+    _print_reconciliation(recon, cash_account, len(bank))
+
+    if args.out:
+        try:
+            args.out.write_bytes(report_bytes(exceptions, recon, period, cash_account))
+        except OSError as exc:
+            return _fail(f"Could not write {args.out}: {exc.strerror}. Is it open in Excel?")
+        print(f"\nExcel report written to {args.out}")
     return 0
 
 

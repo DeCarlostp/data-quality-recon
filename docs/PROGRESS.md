@@ -1,6 +1,30 @@
 # Progress log
 
-Newest entry at the top. Every PR adds one.
+Newest entry at the top. Every PR adds one. What the PRs taught is under [Lessons](#lessons).
+
+## 16/12/2026 · Brief C: Excel report and app polish
+
+- Excel report (`src/dq_recon/report.py`): a Summary tab with the counts and the full totals check
+  ending in PASS or FAIL, one tab per rule (errors before warnings), then a Reconciliation tab
+  with the items to look into first and the matched lines below them.
+- `dq-recon data/sample --out report.xlsx` writes it. The app has a "Download Excel report" button.
+- App: total exceptions, matched and unexplained difference as large numbers at the top, then
+  Exceptions and Reconciliation tabs. Exceptions filter by rule and severity.
+- The reporting period and cash account moved into a section that opens when tapped, so the
+  results come first on a phone.
+- Checked at 390px wide: tables scroll sideways inside their own box and the page does not.
+- Fixed: on the live site, a date with the year mistyped as 0025 was shown as 25.
+- Added the Lessons section below.
+- Next: Brief D (README for reviewers, screenshots).
+- To check on the preview link, on a phone, using the sample data:
+  - The top shows 40 exceptions, 154 matched and a $0.00 unexplained difference.
+  - "Download Excel report" opens a workbook with 9 tabs. Summary ends with "Unexplained
+    difference" $0.00 and PASS.
+  - Filtering by the rule "Duplicate transaction ID" shows 5 of 40. Filtering by the severity
+    "Warning" instead also shows 5.
+  - Swiping a table sideways moves the table, not the page.
+  - The Reconciliation tab shows 3 mismatches, 3 missing from the bank and 4 missing from the
+    ledger, and a green totals check.
 
 ## 16/12/2026 · Brief B: full rule set and bank reconciliation
 
@@ -65,9 +89,34 @@ Newest entry at the top. Every PR adds one.
 - Next: Brief A, the walking skeleton (sample data generator, first 3 rules,
   CLI, minimal Streamlit app, Dockerfile) and the first deploy to Cloud Run.
 
+## Lessons
+
+Newest first. Add one whenever a PR teaches something.
+
+- **PR #4: passing on a Mac is not passing on the server.** The first push failed CI. Python on
+  Linux writes the year 0025 as 25 and on a Mac as 0025, so the live site was showing a mistyped
+  year as a normal-looking date. Lesson: CI should run on the same system as the live app, and a
+  test that fails there may have found a real bug, so fix the code and not the test.
+- **PR #4: text from a file can turn into a formula.** The Excel library treats any text starting
+  with "=" as a formula, so a description in an uploaded ledger could have run as one in the
+  report. All text is now written as plain text, with a test. Lesson: treat uploaded data as
+  untrusted all the way to the output.
+- **PR #3: CI stopped a bad push.** The third push failed ruff because one line was one character
+  too long. `main` is protected and requires the "test" check, so the PR could not be merged until
+  a follow-up commit fixed it. Lesson: CI gates catch problems before they reach the live app,
+  without anyone remembering to check.
+- **PR #3: match by payment reference first, then by amount and date.** References only pair
+  within 10 business days, because some are reused every month. Lesson: design for how real bank
+  data looks. The trade-offs are in [DECISIONS.md](DECISIONS.md).
+- **PR #3: fix the rule, not the test data.** The matching window was 3 calendar days, which misses
+  a Thursday payment that posts on Monday. The sample dates had been moved to hide that case. They
+  were restored, and the window became 3 business days.
+- **PR #3: store money as exact decimals.** Amounts are `DECIMAL(18, 2)`, not floats, so cents add
+  up exactly and the reconciliation closes to $0.00. See [DECISIONS.md](DECISIONS.md).
+
 ## Plan
 
 - [x] A · Walking skeleton, first deploy
 - [x] B · Full rule set + DuckDB reconciliation (ledger vs bank)
-- [ ] C · Excel exceptions report + app polish (dark theme, phone-friendly)
+- [x] C · Excel exceptions report + app polish (dark theme, phone-friendly)
 - [ ] D · README for reviewers, screenshots, DECISIONS.md

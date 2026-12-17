@@ -1,6 +1,7 @@
 import generate_sample
 import pytest
 from conftest import SAMPLE_DIR
+from openpyxl import load_workbook
 
 from dq_recon.cli import main
 from dq_recon.rules import RULES
@@ -42,3 +43,20 @@ def test_prints_the_reconciliation(capsys):
 def test_bad_options_give_a_clear_error(options, message, capsys):
     assert main([str(SAMPLE_DIR), *options]) == 2
     assert message in capsys.readouterr().err
+
+
+def test_out_writes_the_excel_report(tmp_path, capsys):
+    path = tmp_path / "report.xlsx"
+    assert main([str(SAMPLE_DIR), "--out", str(path)]) == 0
+    assert f"Excel report written to {path}" in capsys.readouterr().out
+    workbook = load_workbook(path)
+    assert workbook.sheetnames[0] == "Summary"
+    assert workbook.sheetnames[-1] == "Reconciliation"
+
+
+def test_out_to_a_bad_path_gives_a_clear_error(tmp_path, capsys):
+    assert main([str(SAMPLE_DIR), "--out", str(tmp_path / "missing" / "report.xlsx")]) == 2
+    assert "Could not write" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main([str(SAMPLE_DIR), "--out", "report.csv"])
+    assert "should end in .xlsx" in capsys.readouterr().err

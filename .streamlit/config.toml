@@ -4,6 +4,11 @@ primaryColor = "#0A84FF"
 backgroundColor = "#000000"
 secondaryBackgroundColor = "#1C1C1E"
 textColor = "#F5F5F7"
+borderColor = "#38383A"
+baseRadius = "0.75rem"
+headingFontSizes = ["2rem", "1.5rem", "1.25rem"] # the default title fills half a phone screen
+metricValueFontSize = "2.25rem"
+metricValueFontWeight = 600
 
 [server]
 headless = true
