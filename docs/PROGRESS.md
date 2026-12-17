@@ -2,6 +2,28 @@
 
 Newest entry at the top. Every PR adds one. What the PRs taught is under [Lessons](#lessons).
 
+## 17/12/2026 · Brief D: README for reviewers
+
+- Rewrote `README.md` for someone with 2 minutes: summary and live link, what it does, results on
+  the sample data, an architecture diagram, engineering decisions (linking DECISIONS.md), lessons
+  (linking the section below) and how to run it locally.
+- Added 4 screenshots in `docs/screenshots/`, taken with a headless browser from the app running
+  locally on the sample data: summary numbers, Exceptions tab, Reconciliation tab with the totals
+  check, and phone width (iPhone 13 size).
+- No code changes. DECISIONS.md already covered the decisions the README links to.
+- Edited the README prose for plain wording: fewer bold labels, named actors instead of the
+  passive, and a plainer footer. Numbers, links, commands, paths, headings and screenshots are
+  unchanged.
+- The reconciliation bullet no longer claims every file closes to $0.00: it says the tool
+  shows any unexplained difference, and that on the sample data it is $0.00.
+- Next: all four briefs are done. Possible follow-ups: pin GitHub Actions to commit SHAs instead
+  of version tags; handle Queensland public holidays in the business-day windows.
+- To check on the preview link and on GitHub:
+  - The README renders on the PR's branch, the 4 images show, and every link works (live app,
+    DECISIONS.md, the Lessons section, SEEDED_ERRORS.md).
+  - The figures in the README match the app: 40 exceptions, 154 matched (114 by reference, 40 by
+    amount and date), 10 to look into and a $0.00 unexplained difference.
+
 ## 17/12/2026 · Brief H: housekeeping
 
 - GitHub Actions warned that some pipeline steps still ran on Node 20. Every action in
@@ -137,4 +159,4 @@ Newest first. Add one whenever a PR teaches something.
 - [x] A · Walking skeleton, first deploy
 - [x] B · Full rule set + DuckDB reconciliation (ledger vs bank)
 - [x] C · Excel exceptions report + app polish (dark theme, phone-friendly)
-- [ ] D · README for reviewers, screenshots, DECISIONS.md
+- [x] D · README for reviewers, screenshots, DECISIONS.md
