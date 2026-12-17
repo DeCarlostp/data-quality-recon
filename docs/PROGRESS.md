@@ -2,6 +2,24 @@
 
 Newest entry at the top. Every PR adds one. What the PRs taught is under [Lessons](#lessons).
 
+## 17/12/2026 · Brief H: housekeeping
+
+- GitHub Actions warned that some pipeline steps still ran on Node 20. Every action in
+  `pipeline.yml` now uses a version that runs on Node 24:
+  - `actions/checkout` v4 → v7
+  - `astral-sh/setup-uv` v5 → v10.4.2 (setup-uv no longer publishes a `v10` tag that follows
+    the latest release, so it is pinned to the exact version)
+  - `google-github-actions/auth` v2 → v3
+  - `google-github-actions/setup-gcloud` v2 → v3
+- Nothing else in the pipeline changed: same steps, same inputs, same deploy settings.
+- Added `.claude/settings.json`, which turns off the automatic Claude attribution lines on
+  commits and PRs.
+- Next: Brief D (README for reviewers, screenshots, DECISIONS.md).
+- To check on the preview link and in the PR's Actions run:
+  - The "test" and "deploy" jobs pass, and the run summary shows no Node 20 warning.
+  - The preview link is posted on the PR as before, and the app opens with the sample data
+    showing 40 exceptions, 154 matched and a $0.00 unexplained difference.
+
 ## 16/12/2026 · Brief C: Excel report and app polish
 
 - Excel report (`src/dq_recon/report.py`): a Summary tab with the counts and the full totals check
