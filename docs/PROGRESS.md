@@ -2,6 +2,16 @@
 
 Newest entry at the top. Every PR adds one. What the PRs taught is under [Lessons](#lessons).
 
+## 17/12/2026 · Humanizer rule
+
+- Added rule 9 to `CLAUDE.md`: prose in the README, the Lessons below and DECISIONS.md goes
+  through the Humanizer skill before a PR. Numbers, links, code, paths and headings stay as they
+  are.
+- No code or app changes, and no existing prose was edited.
+- Next: unchanged from Brief D below.
+- To check on the preview link: nothing new. The app opens with the sample data showing 40
+  exceptions, 154 matched and a $0.00 unexplained difference, as before.
+
 ## 17/12/2026 · Brief D: README for reviewers
 
 - Rewrote `README.md` for someone with 2 minutes: summary and live link, what it does, results on
